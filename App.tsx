@@ -3,6 +3,7 @@ import Header from './components/Header';
 import LessonForm from './components/LessonForm';
 import LessonResult from './components/LessonResult';
 import { generateLessonPlan } from './services/geminiService';
+import { formatGeminiError } from './services/generatorCore';
 import { storageService } from './services/storageService';
 import { LessonPlan, GeneratorParams, SavedLessonPlan } from './types';
 import { LayoutDashboard, Save, Trash2, ChevronRight, UploadCloud, Loader2, CheckCircle2 } from 'lucide-react';
@@ -44,7 +45,7 @@ const App: React.FC = () => {
       const result = await generateLessonPlan(params);
       setLessonPlan(result);
     } catch (err: any) {
-      const msg = err?.message || "Nepavyko sugeneruoti pamokos plano. Patikrinkite API raktą arba bandykite vėliau.";
+      const msg = formatGeminiError(err?.message || err);
       setError(msg);
       console.error("Generavimo klaida:", err);
     } finally {

@@ -1,6 +1,6 @@
 import express from "express";
 import path from "path";
-import { executeLessonPlanGeneration } from "./services/generatorCore";
+import { executeLessonPlanGeneration, formatGeminiError } from "./services/generatorCore";
 
 async function startServer() {
   const app = express();
@@ -31,7 +31,7 @@ async function startServer() {
     } catch (error: any) {
       console.error("Server-side Gemini generation error:", error);
       return res.status(500).json({
-        error: error?.message || "Nepavyko sugeneruoti pamokos plano.",
+        error: formatGeminiError(error?.message || error),
       });
     }
   });

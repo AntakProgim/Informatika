@@ -1,4 +1,4 @@
-import { executeLessonPlanGeneration } from "../../services/generatorCore";
+import { executeLessonPlanGeneration, formatGeminiError } from "../../services/generatorCore";
 import { GeneratorParams } from "../../types";
 
 export const handler = async (event: any, _context: any) => {
@@ -60,7 +60,7 @@ export const handler = async (event: any, _context: any) => {
       statusCode: 500,
       headers,
       body: JSON.stringify({
-        error: error?.message || "Nepavyko sugeneruoti pamokos plano Netlify funkcijoje.",
+        error: formatGeminiError(error?.message || error),
       }),
     };
   }

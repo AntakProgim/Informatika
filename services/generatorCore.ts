@@ -118,6 +118,75 @@ Reikalavimai turiniui:
   return promptText;
 }
 
+export function formatGeminiError(err: any): string {
+  if (!err) return "Nepavyko sugeneruoti pamokos plano.";
+
+  let rawMsg = typeof err === "string" ? err : err.message || JSON.stringify(err);
+
+  // Parse nested JSON if the error came as a serialized JSON string
+  try {
+    const parsed = JSON.parse(rawMsg);
+    if (parsed.error && parsed.error.message) {
+      rawMsg = parsed.error.message;
+    }
+  } catch {
+    // not JSON
+  }
+
+  const lower = rawMsg.toLowerCase();
+
+  if (
+    lower.includes("503") ||
+    lower.includes("unavailable") ||
+    lower.includes("high demand") ||
+    lower.includes("overloaded")
+  ) {
+    return "Google Gemini serveriai šiuo metu patiria laikiną didelę apkrovą (High Demand / 503). Sistema bandė kelis modelius, tačiau jie laikinai užimti. Prašome paspausti mygtuką ir pabandyti dar kartą po 10–15 sekundžių.";
+  }
+
+  if (
+    lower.includes("429") ||
+    lower.includes("resource_exhausted") ||
+    lower.includes("quota") ||
+    lower.includes("rate limit")
+  ) {
+    return "Laikinai viršyta nemokamos Gemini API kvotos užklausų riba (Rate Limit / 429). Palaukite 1–2 minutes ir bandykite vėl.";
+  }
+
+  if (
+    lower.includes("api_key_invalid") ||
+    lower.includes("api key not valid") ||
+    lower.includes("api raktas")
+  ) {
+    return "Neteisingas arba neaktyvus Gemini API raktas. Patikrinkite Netlify Environment Variables nustatymus.";
+  }
+
+  return rawMsg;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isTransientError(err: any): boolean {
+  const str = (typeof err === "string" ? err : err?.message || JSON.stringify(err)).toLowerCase();
+  return (
+    str.includes("503") ||
+    str.includes("unavailable") ||
+    str.includes("high demand") ||
+    str.includes("overloaded") ||
+    str.includes("429") ||
+    str.includes("resource_exhausted") ||
+    str.includes("rate limit")
+  );
+}
+
+const CANDIDATE_MODELS = [
+  "gemini-3.8-flash",
+  "gemini-flash-latest",
+  "gemini-3.1-flash-lite",
+];
+
 export async function executeLessonPlanGeneration(
   params: GeneratorParams,
   apiKey: string
@@ -151,46 +220,62 @@ export async function executeLessonPlanGeneration(
     });
   }
 
-  let model = "gemini-3.8-flash";
-  let response;
-  try {
-    response = await ai.models.generateContent({
-      model: model,
-      contents: { parts: parts },
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: lessonPlanSchema,
-        temperature: 0.7,
-      },
-    });
-  } catch (err: any) {
-    console.warn(`Model ${model} failed, attempting gemini-2.5-flash fallback:`, err?.message || err);
-    model = "gemini-2.5-flash";
-    response = await ai.models.generateContent({
-      model: model,
-      contents: { parts: parts },
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: lessonPlanSchema,
-        temperature: 0.7,
-      },
-    });
+  let lastError: any = null;
+
+  for (const model of CANDIDATE_MODELS) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: { parts },
+          config: {
+            responseMimeType: "application/json",
+            responseSchema: lessonPlanSchema,
+            temperature: 0.7,
+          },
+        });
+
+        const text = response.text;
+        if (!text) {
+          throw new Error("Gautas tuščias atsakymas iš DI modelio.");
+        }
+
+        const plan: LessonPlan = JSON.parse(text);
+
+        plan.teacherResources = [];
+        if (params.additionalLinks) {
+          plan.teacherResources.push(
+            ...params.additionalLinks.map((l: string) => ({
+              name: l,
+              type: "link" as const,
+              url: l,
+            }))
+          );
+        }
+        if (params.uploadedFiles) {
+          plan.teacherResources.push(
+            ...params.uploadedFiles.map((f: { name: string }) => ({
+              name: f.name,
+              type: "file" as const,
+            }))
+          );
+        }
+
+        return plan;
+      } catch (err: any) {
+        lastError = err;
+        console.warn(`Modelis ${model} (bandymas ${attempt}) nepavyko:`, err?.message || err);
+
+        if (attempt === 1 && isTransientError(err)) {
+          // Trumpa pauzė prieš pakartojimą tam pačiam modeliui
+          await sleep(1500);
+          continue;
+        }
+        // Pereiname prie kito atsarginio modelio
+        break;
+      }
+    }
   }
 
-  const text = response.text;
-  if (!text) {
-    throw new Error("Gautas tuščias atsakymas iš DI modelio.");
-  }
-
-  const plan: LessonPlan = JSON.parse(text);
-
-  plan.teacherResources = [];
-  if (params.additionalLinks) {
-    plan.teacherResources.push(...params.additionalLinks.map((l: string) => ({ name: l, type: "link" as const, url: l })));
-  }
-  if (params.uploadedFiles) {
-    plan.teacherResources.push(...params.uploadedFiles.map((f: { name: string }) => ({ name: f.name, type: "file" as const })));
-  }
-
-  return plan;
+  throw new Error(formatGeminiError(lastError));
 }

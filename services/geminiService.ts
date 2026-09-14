@@ -1,5 +1,5 @@
 import { LessonPlan, GeneratorParams } from "../types";
-import { executeLessonPlanGeneration } from "./generatorCore";
+import { executeLessonPlanGeneration, formatGeminiError } from "./generatorCore";
 
 export const generateLessonPlan = async (params: GeneratorParams): Promise<LessonPlan> => {
   const endpoints = ["/api/generate-lesson", "/.netlify/functions/generate-lesson"];
@@ -31,24 +31,23 @@ export const generateLessonPlan = async (params: GeneratorParams): Promise<Lesso
       if (contentType.includes("application/json")) {
         const errData = await response.json();
         if (errData?.error) {
-          throw new Error(errData.error);
+          throw new Error(formatGeminiError(errData.error));
         }
       }
 
       if (response.status === 413) {
         throw new Error("Įkelti failai yra per dideli (viršija leistiną limitą).");
       }
-    } catch (err: any) {
-      lastError = err?.message || String(err);
-      // If the error was explicitly thrown above (like bad params or quota), rethrow
-      if (
-        lastError.includes("Trūksta") ||
-        lastError.includes("API raktas") ||
-        lastError.includes("GEMINI_API_KEY") ||
-        lastError.includes("per dideli")
-      ) {
-        throw new Error(lastError);
+      
+      if (response.status === 503) {
+        throw new Error(
+          "Google Gemini serveriai šiuo metu patiria laikiną didelę apkrovą (503 / High Demand). Pabandykite dar kartą po kelių akimirkų."
+        );
       }
+    } catch (err: any) {
+      lastError = formatGeminiError(err?.message || String(err));
+      // If the error was explicitly thrown above, rethrow formatted message
+      throw new Error(lastError);
     }
   }
 
@@ -58,7 +57,7 @@ export const generateLessonPlan = async (params: GeneratorParams): Promise<Lesso
     try {
       return await executeLessonPlanGeneration(params, clientKey);
     } catch (clientErr: any) {
-      throw new Error(clientErr?.message || "Nepavyko sugeneruoti pamokos plano.");
+      throw new Error(formatGeminiError(clientErr?.message || clientErr));
     }
   }
 
