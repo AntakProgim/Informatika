@@ -284,6 +284,11 @@ const App: React.FC = () => {
                 <li><a href="https://studio.code.org/catalog" target="_blank" rel="noreferrer" className="underline hover:text-blue-900">Code.org</a></li>
                 <li><a href="https://www.theachievery.com/en" target="_blank" rel="noreferrer" className="underline hover:text-blue-900">The Achievery</a></li>
                 <li><a href="https://www.raspberrypi.org/curriculum/gb" target="_blank" rel="noreferrer" className="underline hover:text-blue-900">Raspberry Pi (UK Curriculum)</a></li>
+                <li><a href="https://joint-research-centre.ec.europa.eu/digcomp_en" target="_blank" rel="noreferrer" className="underline hover:text-blue-900">ES DigComp 2.2</a></li>
+                <li><a href="https://csteachers.org/k12standards/" target="_blank" rel="noreferrer" className="underline hover:text-blue-900">CSTA K–12 (JAV standartai)</a></li>
+                <li><a href="https://raise.mit.edu/" target="_blank" rel="noreferrer" className="underline hover:text-blue-900">MIT RAISE / Day of AI</a> &amp; <a href="https://ai4k12.org/" target="_blank" rel="noreferrer" className="underline hover:text-blue-900">AI4K12</a></li>
+                <li><a href="https://progetiiger.ee/en" target="_blank" rel="noreferrer" className="underline hover:text-blue-900">Estijos „ProgeTiger“</a> &amp; Suomijos metodika</li>
+                <li><a href="https://cs50.harvard.edu/x/" target="_blank" rel="noreferrer" className="underline hover:text-blue-900">Harvard CS50</a></li>
               </ul>
             </div>
           </div>

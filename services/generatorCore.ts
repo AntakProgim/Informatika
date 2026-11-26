@@ -33,6 +33,15 @@ export const futureProfessionSchema: Schema = {
   required: ["title", "roleDescription", "skillsNeeded"],
 };
 
+export const globalPracticeItemSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    framework: { type: Type.STRING, description: "Pasaulinio standarto ar metodikos pavadinimas (pvz., ES DigComp 2.2, CSTA K–12, MIT AI4K12, Estijos ProgeTiger / Suomijos metodika, Harvardo CS50)" },
+    application: { type: Type.STRING, description: "Konkrečiai kaip šis standartas ar metodika pritaikyta šioje pamokoje (1-2 sakiniai)" },
+  },
+  required: ["framework", "application"],
+};
+
 export const teacherAnswerKeySchema: Schema = {
   type: Type.OBJECT,
   properties: {
@@ -75,6 +84,11 @@ export const lessonPlanSchema: Schema = {
       items: futureProfessionSchema,
       description: "2-3 konkrečios šiuolaikinės arba ateities profesijos, susijusios su šia pamokos tema"
     },
+    globalPracticeAlignment: {
+      type: Type.ARRAY,
+      items: globalPracticeItemSchema,
+      description: "2-4 punktai, parodantys, kaip šioje pamokoje pritaikyti pasauliniai standartai ir metodikos (ES DigComp 2.2, CSTA K–12, MIT RAISE / AI4K12, Estijos ProgeTiger / Suomijos reiškiniais grįstas mokymasis, Harvardo CS50)"
+    },
     answerKey: teacherAnswerKeySchema,
   },
   required: [
@@ -91,6 +105,7 @@ export const lessonPlanSchema: Schema = {
     "careerIntegration",
     "modernApplications",
     "futureProfessions",
+    "globalPracticeAlignment",
     "answerKey"
   ],
 };
@@ -98,27 +113,32 @@ export const lessonPlanSchema: Schema = {
 export function buildLessonPrompt(params: GeneratorParams): string {
   const duration = params.duration || "45 min.";
   const lessonType = params.lessonType || "Standartinė (teorija + praktika)";
+  const globalMethodology = params.globalMethodology || "Automatinis pasaulinės praktikos derinys (rekomenduojama)";
 
   let promptText = `
 Tu esi ekspertas Lietuvos informatikos mokytojas ir švietimo konsultantas.
 
-Tavo užduotis: Sukurti detalią ${duration} informatikos pamoką (metodinę medžiagą) remiantis Lietuvos Bendrąja Programa (BP).
+Tavo užduotis: Sukurti detalią ${duration} informatikos pamoką (metodinę medžiagą) remiantis Lietuvos Bendrąja Programa (BP) ir geriausia pasauline informatikos ugdymo praktika.
 Tema: ${params.topic}
 Klasė: ${params.grade}
 Trukmė: ${duration}
 Pamokos formatas / tipas: ${lessonType}
+Pasirinktas pasaulinės praktikos akcentas: ${globalMethodology}
 Papildomas kontekstas: ${params.context || "Nėra"}
 
-Šaltiniai ir metodika:
-1. Pradinėms klasėms (1-4 kl.) remkis Raspberry Pi Curriculum Key Stage 2, Experience AI bei Bebras uždaviniais.
-2. Vyresnėms klasėms remkis Key Stage 4, Ada Computer Science, SMP eMokykla (Informatika) bei VU eMokymai.
-3. Taip pat naudok metodiką iš TeachAI (https://www.teachai.org/cs), Code.org (https://studio.code.org/catalog), The Achievery (https://www.theachievery.com/en) ir Raspberry Pi UK Curriculum (https://www.raspberrypi.org/curriculum/gb).
-4. Pamokos struktūra ir tempas privalo atitikti pasirinktą trukmę (${duration}) bei formatą (${lessonType}). Jei pasirinktas formatas „Be kompiuterio (CS Unplugged)“, visos užduotys privalo būti atliekamos be kompiuterio (kortelės, judėjimas, popierius, loginės dėlionės). Jei „Integruota pamoka“, susiek su kitais mokomaisiais dalykais (pvz., matematika, gamtos mokslais, daile ar etika). Jei „Projektinis darbas“, akcentuok komandinį kūrimą ir prototipavimą.
+Šaltiniai ir pasaulinės metodikos (privalomai integruok pagal klasę ir temą):
+1. Lietuvos ir JK bazė: Pradinėms klasėms (1-4 kl.) remkis Raspberry Pi Curriculum Key Stage 2, Experience AI bei Bebras uždaviniais; vyresnėms klasėms – Key Stage 4, Ada Computer Science, SMP eMokykla bei VU eMokymai, taip pat TeachAI, Code.org ir The Achievery.
+2. ES DigComp 2.2 ir JAV CSTA K–12 standartai: susiek pamokos tikslą ir užduotis su DigComp 2.2 skaitmeninėmis kompetencijomis (įskaitant kritinę sąveiką su DI, duomenų vertinimą, saugumą) ir CSTA K–12 algoritminio/skaitmeninio mąstymo principais.
+3. MIT RAISE / Day of AI ir AI4K12 („Penkios didžiosios DI idėjos“): kur tinka (ypač DI, duomenų, etikos ar automatizavimo temose), integruok supratimą apie suvokimą, žinių reprezentaciją, mašininį mokymąsi, natūralią sąveiką ir poveikį visuomenei suprantama forma pagal mokinių amžių.
+4. Estijos („ProgeTiger“) ir Suomijos (reiškiniais grįstas / tarpdalykinis mokymasis – Phenomenon-based learning) praktikos: pradėk nuo realaus gyvenimo reiškinio ar problemos, junk informatiką su kitais mokomaisiais dalykais (STEAM, gamtos mokslais, daile, visuomeniniu ugdymu) ir skatink aktyvų eksperimentavimą nuo ankstyvų klasių.
+5. Harvardo CS50 metodika (ypač vyresnėms 8–12 klasėms arba sudėtingesnėms sąvokoms): naudok gyvus, vizualius ir intuityvius „juodųjų dėžių“ atvėrimo paaiškinimus, į gyvenimiškas problemas orientuotas užduotis bei mąstymo garsiai („rubber duck debugging“) techniką.
+6. Pamokos struktūra ir tempas privalo atitikti pasirinktą trukmę (${duration}) bei formatą (${lessonType}). Jei pasirinktas formatas „Be kompiuterio (CS Unplugged)“, visos užduotys privalo būti atliekamos be kompiuterio (kortelės, judėjimas, popierius, loginės dėlionės). Jei „Integruota pamoka“, susiek su kitais mokomaisiais dalykais. Jei „Projektinis darbas“, akcentuok komandinį kūrimą ir prototipavimą.
+7. Jei vartotojas pasirinko konkretų „Pasaulinės praktikos akcentą“ (${globalMethodology}), jam skirk ypatingą dėmesį tiek teorijoje, tiek praktinėse užduotyse.
 
 Reikalavimai turiniui:
 1. Teorinė medžiaga privalo būti ITIN IŠSAMI, gili ir akademiškai tvarkinga. Tai turi būti pilnavertis mokomojo konspekto tekstas, tinkamas dalijamajai medžiagai. Joje privalo būti:
    - Išsamūs, aiškūs sąvokų apibrėžimai ir jų paaiškinimas.
-   - Gilūs paaiškinimai „kodėl tai veikia“, o ne tik „kaip tai veikia“.
+   - Gilūs paaiškinimai „kodėl tai veikia“, o ne tik „kaip tai veikia“ (CS50 stiliumi atveriant mechanizmą per vizualią analogiją).
    - Bent 3-4 konkretūs, skirtingo pobūdžio šiuolaikiniai pavyzdžiai iš realaus pasaulio (įskaitant šiuolaikines tendencijas: generatyvinį DI, atviruosius duomenis, kibernetinę higieną, tvarumą / žaliąjį skaitmeniškumą, kur tinka).
    - Gausūs kodo pavyzdžiai (jei tema programavimas) su komentarais kiekvienoje eilutėje (išskyrus „Be kompiuterio“ formatą, kur pateikiamas pseudokodas arba žingsniniai algoritmai).
    - Palyginimai, analogijos, padedantys suprasti sudėtingas koncepcijas.
@@ -148,12 +168,15 @@ Reikalavimai turiniui:
    - modernApplications: pateik 2-3 konkrečius šiuolaikinius temos pritaikymus realiame pasaulyje ar Lietuvoje (pvz., medicinoje, transporte, žemės ūkyje, energetikoje, mene, kibernetinėje saugoje).
    - futureProfessions: pateik 2-3 konkrečias šiuolaikines ir ateities profesijas (pvz., DI etikos auditorius, kibernetinės gynybos analitikas, bioinformatikas, duomenų pasakotojas, išmaniųjų miestų / IoT architektas, UX prieinamumo specialistas ir pan.), nurodant pavadinimą, ką tas specialistas daro su šia tema ir kokių įgūdžių jam reikia.
 
-7. Mokytojo atsakymų ir sprendimų raktas (answerKey):
+7. Pasaulinės praktikos ir standartų taikymas (globalPracticeAlignment):
+   - Pateik 2–4 konkrečius punktus, paaiškinančius, kurios iš šių pasaulinių praktikų (ES DigComp 2.2, CSTA K–12, MIT RAISE / AI4K12, Estijos „ProgeTiger“ / Suomijos reiškiniais grįstas mokymasis, Harvardo CS50) ir kaip tiksliai buvo pritaikytos būtent šioje pamokoje.
+
+8. Mokytojo atsakymų ir sprendimų raktas (answerKey):
    - consolidationAnswers: pateik tikslius atsakymus į KIEKVIENĄ įtvirtinimo klausimą (1, 2 ir 3 lygiuose, lygiai tokia pačia tvarka).
    - practicalSolutions: pateik konkrečius sprendimus, veikiančius kodo pavyzdžius arba vertinimo gaires KIEKVIENAI praktinei užduočiai (1, 2 ir 3 lygiuose, lygiai tokia pačia tvarka).
    - controlAnswers: pateik trumpus etaloninius atsakymus į kiekvieną kontrolinį klausimą.
 
-8. Kalba: Lietuvių.
+9. Kalba: Lietuvių.
 `;
 
   if (params.additionalLinks && params.additionalLinks.length > 0) {

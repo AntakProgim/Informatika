@@ -12,6 +12,7 @@ const LessonForm: React.FC<LessonFormProps> = ({ onSubmit, isLoading }) => {
   const [grade, setGrade] = useState('5 klasė');
   const [duration, setDuration] = useState('45 min.');
   const [lessonType, setLessonType] = useState('Standartinė (teorija + praktika)');
+  const [globalMethodology, setGlobalMethodology] = useState('Automatinis pasaulinės praktikos derinys (rekomenduojama)');
   const [context, setContext] = useState('');
   
   const [links, setLinks] = useState<string[]>([]);
@@ -66,6 +67,7 @@ const LessonForm: React.FC<LessonFormProps> = ({ onSubmit, isLoading }) => {
       grade,
       duration,
       lessonType,
+      globalMethodology,
       context,
       additionalLinks: links,
       uploadedFiles: files
@@ -90,6 +92,14 @@ const LessonForm: React.FC<LessonFormProps> = ({ onSubmit, isLoading }) => {
     'Projektinis darbas',
     'Integruota pamoka (STEAM / kiti dalykai)',
     'Be kompiuterio (CS Unplugged)'
+  ];
+
+  const globalMethodologyOptions = [
+    'Automatinis pasaulinės praktikos derinys (rekomenduojama)',
+    'ES DigComp 2.2 ir CSTA K–12 standartai',
+    'MIT RAISE / Day of AI ir AI4K12 (5 didžiosios DI idėjos)',
+    'Estijos (ProgeTiger) ir Suomijos reiškiniais grįstas mokymasis',
+    'Harvardo CS50 (vizualūs, į gyvenimiškas problemas orientuoti paaiškinimai)'
   ];
 
   const modernTrendTopics = [
@@ -197,6 +207,22 @@ const LessonForm: React.FC<LessonFormProps> = ({ onSubmit, isLoading }) => {
               ))}
             </select>
           </div>
+        </div>
+
+        <div>
+          <label htmlFor="globalMethodology" className="block text-sm font-medium text-gray-700 mb-1">
+            Pasaulinės praktikos akcentas
+          </label>
+          <select
+            id="globalMethodology"
+            value={globalMethodology}
+            onChange={(e) => setGlobalMethodology(e.target.value)}
+            className="w-full rounded-lg border-gray-300 border p-2.5 focus:border-primary focus:ring-primary text-sm shadow-sm"
+          >
+            {globalMethodologyOptions.map((opt) => (
+              <option key={opt} value={opt}>{opt}</option>
+            ))}
+          </select>
         </div>
 
         <div>

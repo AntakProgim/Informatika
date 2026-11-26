@@ -66,8 +66,12 @@ ${plan.careerIntegration}
       content += `\n\nAteities ir šiuolaikinės profesijos:\n${plan.futureProfessions.map(p => `- ${p.title}: ${p.roleDescription} (Įgūdžiai: ${p.skillsNeeded})`).join('\n')}`;
     }
 
+    if (plan.globalPracticeAlignment && plan.globalPracticeAlignment.length > 0) {
+      content += `\n\n8. PASAULINĖS PRAKTIKOS IR STANDARTŲ INTEGRACIJA\n${plan.globalPracticeAlignment.map(g => `- ${g.framework}: ${g.application}`).join('\n')}`;
+    }
+
     if (showAnswerKey && plan.answerKey) {
-      content += `\n\n8. MOKYTOJO ATSAKYMŲ IR SPRENDIMŲ RAKTAS
+      content += `\n\nMOKYTOJO ATSAKYMŲ IR SPRENDIMŲ RAKTAS
 Įtvirtinimo atsakymai:
   I. Pradedantysis:\n${plan.answerKey.consolidationAnswers.level1.map(a => `  - ${a}`).join('\n')}
   II. Vidutinis:\n${plan.answerKey.consolidationAnswers.level2.map(a => `  - ${a}`).join('\n')}
@@ -578,6 +582,28 @@ ${plan.answerKey.controlAnswers.map((a, idx) => `  ${idx + 1}. ${a}`).join('\n')
                         </div>
                     )}
                 </div>
+
+                {/* Global Practices Alignment */}
+                {plan.globalPracticeAlignment && plan.globalPracticeAlignment.length > 0 && (
+                    <div className="bg-slate-50 p-5 rounded-lg border border-slate-200 print:bg-white print:border-gray-200 break-inside-avoid">
+                        <h3 className="text-lg font-bold text-slate-900 flex items-center mb-3">
+                            <Globe className="h-5 w-5 mr-2 text-blue-600 print:hidden" />
+                            8. Pasaulinės praktikos ir standartų integracija
+                        </h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 print:grid-cols-1">
+                            {plan.globalPracticeAlignment.map((item, idx) => (
+                                <div key={idx} className="bg-white p-3.5 rounded-lg border border-slate-200 shadow-xs print:border-gray-300">
+                                    <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wide mb-1">
+                                        {item.framework}
+                                    </h4>
+                                    <p className="text-xs text-gray-700 leading-relaxed">
+                                        {item.application}
+                                    </p>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* Teacher Answer Key (Visible only when toggled on) */}
@@ -586,7 +612,7 @@ ${plan.answerKey.controlAnswers.map((a, idx) => `  ${idx + 1}. ${a}`).join('\n')
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-3">
                         <h3 className="text-lg font-bold text-amber-900 flex items-center">
                             <KeyRound className="h-5 w-5 mr-2 text-amber-700 print:hidden" />
-                            8. Mokytojo atsakymų ir sprendimų raktas
+                            Mokytojo atsakymų ir sprendimų raktas
                         </h3>
                         <span className="text-xs font-medium text-amber-800 bg-amber-100 px-2.5 py-1 rounded border border-amber-200 print:hidden">
                             Įtraukiama į PDF ir spaudinį, kol įjungta

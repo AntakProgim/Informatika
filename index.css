@@ -131,6 +131,7 @@
   .pdf-export-mode .bg-teal-50,
   .pdf-export-mode .bg-amber-50,
   .pdf-export-mode .bg-emerald-50,
+  .pdf-export-mode .bg-slate-50,
   .pdf-export-mode .bg-gray-50 {
     background-color: white !important;
     border-color: #e5e7eb !important;
@@ -151,7 +152,8 @@
   .pdf-export-mode .text-teal-800,
   .pdf-export-mode .text-amber-900,
   .pdf-export-mode .text-amber-800,
-  .pdf-export-mode .text-emerald-900 {
+  .pdf-export-mode .text-emerald-900,
+  .pdf-export-mode .text-slate-900 {
     color: black !important;
   }
 

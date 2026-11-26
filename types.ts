@@ -16,6 +16,11 @@ export interface TeacherAnswerKey {
   controlAnswers: string[];
 }
 
+export interface GlobalPracticeItem {
+  framework: string;
+  application: string;
+}
+
 export interface TeacherResource {
   name: string;
   type: 'link' | 'file';
@@ -36,6 +41,7 @@ export interface LessonPlan {
   careerIntegration: string;
   modernApplications?: string[];
   futureProfessions?: FutureProfession[];
+  globalPracticeAlignment?: GlobalPracticeItem[];
   answerKey?: TeacherAnswerKey;
   teacherResources?: TeacherResource[];
 }
@@ -50,6 +56,7 @@ export interface GeneratorParams {
   grade: string;
   duration?: string;
   lessonType?: string;
+  globalMethodology?: string;
   context?: string;
   additionalLinks?: string[];
   uploadedFiles?: { name: string, data: string, mimeType: string }[];
