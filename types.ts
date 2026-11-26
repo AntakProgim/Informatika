@@ -4,6 +4,18 @@ export interface DifferentiatedTasks {
   level3: string[]; // Pažengęs
 }
 
+export interface FutureProfession {
+  title: string;
+  roleDescription: string;
+  skillsNeeded: string;
+}
+
+export interface TeacherAnswerKey {
+  consolidationAnswers: DifferentiatedTasks;
+  practicalSolutions: DifferentiatedTasks;
+  controlAnswers: string[];
+}
+
 export interface TeacherResource {
   name: string;
   type: 'link' | 'file';
@@ -14,6 +26,7 @@ export interface LessonPlan {
   topic: string;
   grade: string;
   duration: string;
+  lessonType?: string;
   introduction: string;
   goal: string;
   theoryContent: string;
@@ -21,6 +34,9 @@ export interface LessonPlan {
   practicalTasks: DifferentiatedTasks;
   controlQuestions: string[];
   careerIntegration: string;
+  modernApplications?: string[];
+  futureProfessions?: FutureProfession[];
+  answerKey?: TeacherAnswerKey;
   teacherResources?: TeacherResource[];
 }
 
@@ -32,6 +48,8 @@ export interface SavedLessonPlan extends LessonPlan {
 export interface GeneratorParams {
   topic: string;
   grade: string;
+  duration?: string;
+  lessonType?: string;
   context?: string;
   additionalLinks?: string[];
   uploadedFiles?: { name: string, data: string, mimeType: string }[];

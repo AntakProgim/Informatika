@@ -2,11 +2,12 @@ import React, { useState, useEffect, useRef } from 'react';
 import Header from './components/Header';
 import LessonForm from './components/LessonForm';
 import LessonResult from './components/LessonResult';
-import { generateLessonPlan } from './services/geminiService';
+import ApiKeyModal from './components/ApiKeyModal';
+import { generateLessonPlan, getStoredApiKey } from './services/geminiService';
 import { formatGeminiError } from './services/generatorCore';
 import { storageService } from './services/storageService';
 import { LessonPlan, GeneratorParams, SavedLessonPlan } from './types';
-import { LayoutDashboard, Save, Trash2, ChevronRight, UploadCloud, Loader2, CheckCircle2 } from 'lucide-react';
+import { LayoutDashboard, Save, Trash2, ChevronRight, UploadCloud, Loader2, CheckCircle2, Key } from 'lucide-react';
 
 const App: React.FC = () => {
   const [lessonPlan, setLessonPlan] = useState<LessonPlan | null>(null);
@@ -16,9 +17,12 @@ const App: React.FC = () => {
   const [currentPlanId, setCurrentPlanId] = useState<string | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
+  const [hasApiKey, setHasApiKey] = useState(() => !!getStoredApiKey());
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [planToDelete, setPlanToDelete] = useState<string | null>(null);
+
 
   // Load saved plans from IndexedDB on mount
   useEffect(() => {
@@ -160,7 +164,10 @@ const App: React.FC = () => {
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <div className="print:hidden">
-        <Header />
+        <Header 
+          onOpenApiKeyModal={() => setIsApiKeyModalOpen(true)}
+          hasApiKey={hasApiKey}
+        />
       </div>
       
       <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 print:p-0 print:w-full print:max-w-none">
@@ -291,11 +298,27 @@ const App: React.FC = () => {
             )}
 
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6 shadow-sm flex items-start" role="alert">
-                <strong className="font-bold mr-2 mt-0.5">Klaida!</strong>
-                <span className="block sm:inline flex-1">{error}</span>
+              <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3.5 rounded-xl mb-6 shadow-xs flex flex-col gap-2.5" role="alert">
+                <div className="flex items-start">
+                  <strong className="font-bold mr-2 mt-0.5 text-red-700">Klaida!</strong>
+                  <span className="block sm:inline flex-1 text-sm leading-relaxed">{error}</span>
+                </div>
+                <div className="mt-1 pt-2 border-t border-red-200/70 flex flex-wrap gap-2.5 items-center">
+                  <button
+                    type="button"
+                    onClick={() => setIsApiKeyModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg shadow-xs transition-colors cursor-pointer"
+                  >
+                    <Key className="w-3.5 h-3.5" />
+                    Įvesti savo Gemini API raktą (veiks iškart)
+                  </button>
+                  <span className="text-xs text-red-600/90">
+                    arba nustatykite GEMINI_API_KEY savo Netlify projekto kintamuosiuose.
+                  </span>
+                </div>
               </div>
             )}
+
 
             {lessonPlan ? (
               <LessonResult 
@@ -335,6 +358,15 @@ const App: React.FC = () => {
           </p>
         </div>
       </footer>
+      
+      <ApiKeyModal
+        isOpen={isApiKeyModalOpen}
+        onClose={() => setIsApiKeyModalOpen(false)}
+        onKeySaved={() => {
+          setHasApiKey(!!getStoredApiKey());
+          setError(null);
+        }}
+      />
     </div>
   );
 };

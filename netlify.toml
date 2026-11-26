@@ -3,6 +3,10 @@
   publish = "dist"
   functions = "netlify/functions"
 
+[functions]
+  node_bundler = "esbuild"
+  included_files = ["services/**", "types.ts"]
+
 [[redirects]]
   from = "/api/generate-lesson"
   to = "/.netlify/functions/generate-lesson"

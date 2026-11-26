@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { LessonPlan } from '../types';
-import { FileText, Clock, Target, BookOpen, Activity, Paperclip, ExternalLink, HelpCircle, Printer, Save, CheckCircle, BarChart3, Briefcase, ListChecks, Download, Loader2 } from 'lucide-react';
+import { FileText, Clock, Target, BookOpen, Activity, Paperclip, ExternalLink, HelpCircle, Printer, Save, CheckCircle, BarChart3, Briefcase, ListChecks, Download, Loader2, KeyRound, Eye, EyeOff, Globe, Sparkles } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { marked } from 'marked';
@@ -14,12 +14,13 @@ interface LessonResultProps {
 const LessonResult: React.FC<LessonResultProps> = ({ plan, onSave, isSaved }) => {
   const contentRef = useRef<HTMLDivElement>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [showAnswerKey, setShowAnswerKey] = useState(false);
   
   const handleExportTxt = () => {
     let content = `
 PAMOKOS PLANAS: ${plan.topic}
 Klasė: ${plan.grade}
-Trukmė: ${plan.duration}
+Trukmė: ${plan.duration}${plan.lessonType ? `\nFormatas: ${plan.lessonType}` : ''}
 
 1. ĮŽANGA
 ${plan.introduction}
@@ -53,12 +54,36 @@ ${plan.practicalTasks.level3.map(t => `   - ${t}`).join('\n')}
 6. KONTROLINIAI KLAUSIMAI (REFLEKSIJA)
 ${plan.controlQuestions.map(q => `- ${q}`).join('\n')}
 
-7. UGDYMAS KARJERAI
+7. REALŪS PRITAIKYMAI IR ATEITIES PROFESIJOS (UGDYMAS KARJERAI)
 ${plan.careerIntegration}
     `;
 
+    if (plan.modernApplications && plan.modernApplications.length > 0) {
+      content += `\n\nŠiuolaikiniai pritaikymai:\n${plan.modernApplications.map(a => `- ${a}`).join('\n')}`;
+    }
+
+    if (plan.futureProfessions && plan.futureProfessions.length > 0) {
+      content += `\n\nAteities ir šiuolaikinės profesijos:\n${plan.futureProfessions.map(p => `- ${p.title}: ${p.roleDescription} (Įgūdžiai: ${p.skillsNeeded})`).join('\n')}`;
+    }
+
+    if (showAnswerKey && plan.answerKey) {
+      content += `\n\n8. MOKYTOJO ATSAKYMŲ IR SPRENDIMŲ RAKTAS
+Įtvirtinimo atsakymai:
+  I. Pradedantysis:\n${plan.answerKey.consolidationAnswers.level1.map(a => `  - ${a}`).join('\n')}
+  II. Vidutinis:\n${plan.answerKey.consolidationAnswers.level2.map(a => `  - ${a}`).join('\n')}
+  III. Pažengęs:\n${plan.answerKey.consolidationAnswers.level3.map(a => `  - ${a}`).join('\n')}
+
+Praktinių užduočių sprendimų gairės:
+  I. Pradedantysis:\n${plan.answerKey.practicalSolutions.level1.map(a => `  - ${a}`).join('\n')}
+  II. Vidutinis:\n${plan.answerKey.practicalSolutions.level2.map(a => `  - ${a}`).join('\n')}
+  III. Pažengęs:\n${plan.answerKey.practicalSolutions.level3.map(a => `  - ${a}`).join('\n')}
+
+Kontrolinių klausimų atsakymai:
+${plan.answerKey.controlAnswers.map((a, idx) => `  ${idx + 1}. ${a}`).join('\n')}`;
+    }
+
     if (plan.teacherResources && plan.teacherResources.length > 0) {
-        content += `\n\n8. PAPILDOMA MEDŽIAGA (MOKYTOJO)\n`;
+        content += `\n\nPAPILDOMA MEDŽIAGA (MOKYTOJO)\n`;
         plan.teacherResources.forEach(res => {
             content += `- [${res.type === 'link' ? 'Nuoroda' : 'Failas'}] ${res.name}\n`;
         });
@@ -290,9 +315,28 @@ ${plan.careerIntegration}
       <div className="bg-gray-50 px-6 py-4 border-b border-gray-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 print:hidden">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">{plan.topic}</h2>
-          <p className="text-sm text-gray-500">{plan.grade} • {plan.duration}</p>
+          <p className="text-sm text-gray-500">
+            {plan.grade} • {plan.duration}
+            {plan.lessonType ? ` • ${plan.lessonType}` : ''}
+          </p>
         </div>
-        <div className="flex gap-2 flex-wrap sm:flex-nowrap">
+        <div className="flex gap-2 flex-wrap">
+          {plan.answerKey && (
+            <button
+              type="button"
+              onClick={() => setShowAnswerKey((prev) => !prev)}
+              className={`inline-flex items-center px-3 py-2 border shadow-sm text-sm leading-4 font-medium rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-amber-500 transition-colors ${
+                showAnswerKey
+                  ? 'bg-amber-100 border-amber-300 text-amber-900 hover:bg-amber-200'
+                  : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+              }`}
+              title={showAnswerKey ? 'Slėpti mokytojo atsakymų raktą (PDF ir spaudinys bus be atsakymų)' : 'Rodyti mokytojo atsakymų raktą'}
+            >
+              <KeyRound className="h-4 w-4 mr-1.5 text-amber-600" />
+              {showAnswerKey ? 'Slėpti atsakymus' : 'Mokytojo raktas'}
+              {showAnswerKey ? <EyeOff className="h-3.5 w-3.5 ml-1.5 opacity-70" /> : <Eye className="h-3.5 w-3.5 ml-1.5 opacity-70" />}
+            </button>
+          )}
            {onSave && (
             <button 
               onClick={onSave}
@@ -331,7 +375,10 @@ ${plan.careerIntegration}
       {/* Print-only Header */}
       <div className="hidden print:block px-6 py-4 border-b border-gray-200">
           <h1 className="text-3xl font-bold text-gray-900">{plan.topic}</h1>
-          <p className="text-lg text-gray-600 mt-2">{plan.grade} • {plan.duration}</p>
+          <p className="text-lg text-gray-600 mt-2">
+            {plan.grade} • {plan.duration}
+            {plan.lessonType ? ` • ${plan.lessonType}` : ''}
+          </p>
       </div>
 
       {/* Content for Capture */}
@@ -471,11 +518,11 @@ ${plan.careerIntegration}
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 break-inside-avoid">
+            <div className="space-y-6">
                 {/* Control Questions */}
-                <div className="bg-indigo-50 p-5 rounded-lg border border-indigo-100 print:bg-white print:border-gray-200">
+                <div className="bg-indigo-50 p-5 rounded-lg border border-indigo-100 print:bg-white print:border-gray-200 break-inside-avoid">
                     <h3 className="text-lg font-bold text-indigo-900 flex items-center mb-3">
-                        <ListChecks className="h-5 w-5 mr-2" />
+                        <ListChecks className="h-5 w-5 mr-2 print:hidden" />
                         6. Kontroliniai klausimai (Refleksija)
                     </h3>
                     <ul className="list-disc list-outside pl-4 space-y-2">
@@ -485,24 +532,146 @@ ${plan.careerIntegration}
                     </ul>
                 </div>
 
-                {/* Career Integration */}
-                <div className="bg-teal-50 p-5 rounded-lg border border-teal-100 print:bg-white print:border-gray-200">
-                    <h3 className="text-lg font-bold text-teal-900 flex items-center mb-3">
-                        <Briefcase className="h-5 w-5 mr-2" />
-                        7. Ugdymas karjerai
-                    </h3>
-                    <p className="text-gray-800 text-sm leading-relaxed">
-                        {plan.careerIntegration}
-                    </p>
+                {/* Career Integration, Modern Applications & Future Professions */}
+                <div className="bg-teal-50 p-5 rounded-lg border border-teal-100 print:bg-white print:border-gray-200 break-inside-avoid space-y-5">
+                    <div>
+                        <h3 className="text-lg font-bold text-teal-900 flex items-center mb-2">
+                            <Briefcase className="h-5 w-5 mr-2 print:hidden" />
+                            7. Realūs pritaikymai ir ateities profesijos (Ugdymas karjerai)
+                        </h3>
+                        <p className="text-gray-800 text-sm leading-relaxed">
+                            {plan.careerIntegration}
+                        </p>
+                    </div>
+
+                    {plan.modernApplications && plan.modernApplications.length > 0 && (
+                        <div className="bg-white/70 p-4 rounded-lg border border-teal-200/70 print:bg-white print:border-gray-200">
+                            <h4 className="text-sm font-bold text-teal-900 flex items-center mb-2">
+                                <Globe className="h-4 w-4 mr-1.5 text-teal-700 print:hidden" />
+                                Šiuolaikiniai pritaikymai pasaulyje ir Lietuvoje
+                            </h4>
+                            <ul className="list-disc list-outside pl-4 space-y-1.5">
+                                {plan.modernApplications.map((app, idx) => (
+                                    <li key={idx} className="text-gray-800 text-sm">{app}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+
+                    {plan.futureProfessions && plan.futureProfessions.length > 0 && (
+                        <div>
+                            <h4 className="text-sm font-bold text-teal-900 flex items-center mb-2.5">
+                                <Sparkles className="h-4 w-4 mr-1.5 text-teal-700 print:hidden" />
+                                Ateities ir šiuolaikinės profesijos
+                            </h4>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 print:grid-cols-1">
+                                {plan.futureProfessions.map((prof, idx) => (
+                                    <div key={idx} className="bg-white p-3.5 rounded-lg border border-teal-200 shadow-xs print:border-gray-300">
+                                        <h5 className="font-bold text-teal-900 text-sm mb-1">{prof.title}</h5>
+                                        <p className="text-xs text-gray-700 leading-relaxed mb-2">{prof.roleDescription}</p>
+                                        <p className="text-[11px] text-teal-800 bg-teal-50 px-2 py-1 rounded border border-teal-100 print:bg-white print:border-gray-200">
+                                            <span className="font-semibold">Įgūdžiai:</span> {prof.skillsNeeded}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
+
+            {/* Teacher Answer Key (Visible only when toggled on) */}
+            {showAnswerKey && plan.answerKey && (
+                <div className="bg-amber-50 p-5 rounded-lg border border-amber-200 print:bg-white print:border-gray-300 space-y-5 break-inside-avoid">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-3">
+                        <h3 className="text-lg font-bold text-amber-900 flex items-center">
+                            <KeyRound className="h-5 w-5 mr-2 text-amber-700 print:hidden" />
+                            8. Mokytojo atsakymų ir sprendimų raktas
+                        </h3>
+                        <span className="text-xs font-medium text-amber-800 bg-amber-100 px-2.5 py-1 rounded border border-amber-200 print:hidden">
+                            Įtraukiama į PDF ir spaudinį, kol įjungta
+                        </span>
+                    </div>
+
+                    <div className="space-y-4">
+                        <div>
+                            <h4 className="text-sm font-bold text-amber-900 mb-2">Įtvirtinimo užduočių atsakymai</h4>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 print:grid-cols-1">
+                                <div className="bg-white p-3.5 rounded-lg border border-amber-200/80">
+                                    <h5 className="font-semibold text-amber-900 text-xs uppercase mb-1.5">I. Pradedantysis</h5>
+                                    <ul className="list-disc list-outside pl-4 space-y-1.5">
+                                        {plan.answerKey.consolidationAnswers.level1.map((ans, i) => (
+                                            <li key={i} className="text-xs text-gray-800">{ans}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                                <div className="bg-white p-3.5 rounded-lg border border-amber-200/80">
+                                    <h5 className="font-semibold text-amber-900 text-xs uppercase mb-1.5">II. Vidutinis</h5>
+                                    <ul className="list-disc list-outside pl-4 space-y-1.5">
+                                        {plan.answerKey.consolidationAnswers.level2.map((ans, i) => (
+                                            <li key={i} className="text-xs text-gray-800">{ans}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                                <div className="bg-white p-3.5 rounded-lg border border-amber-200/80">
+                                    <h5 className="font-semibold text-amber-900 text-xs uppercase mb-1.5">III. Pažengęs</h5>
+                                    <ul className="list-disc list-outside pl-4 space-y-1.5">
+                                        {plan.answerKey.consolidationAnswers.level3.map((ans, i) => (
+                                            <li key={i} className="text-xs text-gray-800">{ans}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h4 className="text-sm font-bold text-amber-900 mb-2">Praktinių užduočių sprendimai ir gairės</h4>
+                            <div className="space-y-2.5">
+                                <div className="bg-white p-3.5 rounded-lg border border-amber-200/80">
+                                    <span className="inline-block text-xs font-bold text-amber-900 uppercase mb-1">1 Lygis: Pradedantysis</span>
+                                    <ul className="list-decimal list-outside pl-4 space-y-1.5">
+                                        {plan.answerKey.practicalSolutions.level1.map((sol, i) => (
+                                            <li key={i} className="text-xs text-gray-800 whitespace-pre-wrap">{sol}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                                <div className="bg-white p-3.5 rounded-lg border border-amber-200/80">
+                                    <span className="inline-block text-xs font-bold text-amber-900 uppercase mb-1">2 Lygis: Vidutinis</span>
+                                    <ul className="list-decimal list-outside pl-4 space-y-1.5">
+                                        {plan.answerKey.practicalSolutions.level2.map((sol, i) => (
+                                            <li key={i} className="text-xs text-gray-800 whitespace-pre-wrap">{sol}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                                <div className="bg-white p-3.5 rounded-lg border border-amber-200/80">
+                                    <span className="inline-block text-xs font-bold text-amber-900 uppercase mb-1">3 Lygis: Pažengęs</span>
+                                    <ul className="list-decimal list-outside pl-4 space-y-1.5">
+                                        {plan.answerKey.practicalSolutions.level3.map((sol, i) => (
+                                            <li key={i} className="text-xs text-gray-800 whitespace-pre-wrap">{sol}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white p-3.5 rounded-lg border border-amber-200/80">
+                            <h4 className="text-sm font-bold text-amber-900 mb-1.5">Kontrolinių klausimų („Exit tickets“) etaloniniai atsakymai</h4>
+                            <ol className="list-decimal list-outside pl-4 space-y-1.5">
+                                {plan.answerKey.controlAnswers.map((ans, i) => (
+                                    <li key={i} className="text-xs text-gray-800">{ans}</li>
+                                ))}
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+            )}
             
             {/* User Attached Resources */}
             {plan.teacherResources && plan.teacherResources.length > 0 && (
                 <div className="border-t pt-6 break-inside-avoid">
                     <h3 className="text-lg font-bold text-gray-900 flex items-center mb-4">
                         <Paperclip className="h-5 w-5 mr-2 text-gray-600 print:hidden" />
-                        8. Papildoma medžiaga
+                        Papildoma mokytojo medžiaga
                     </h3>
                     <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {plan.teacherResources.map((res, i) => (

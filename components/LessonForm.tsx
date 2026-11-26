@@ -9,7 +9,9 @@ interface LessonFormProps {
 
 const LessonForm: React.FC<LessonFormProps> = ({ onSubmit, isLoading }) => {
   const [topic, setTopic] = useState('');
-  const [grade, setGrade] = useState('5 klasė'); // Changed default to 5th grade
+  const [grade, setGrade] = useState('5 klasė');
+  const [duration, setDuration] = useState('45 min.');
+  const [lessonType, setLessonType] = useState('Standartinė (teorija + praktika)');
   const [context, setContext] = useState('');
   
   const [links, setLinks] = useState<string[]>([]);
@@ -61,7 +63,9 @@ const LessonForm: React.FC<LessonFormProps> = ({ onSubmit, isLoading }) => {
     if (!topic.trim()) return;
     onSubmit({ 
       topic, 
-      grade, 
+      grade,
+      duration,
+      lessonType,
       context,
       additionalLinks: links,
       uploadedFiles: files
@@ -75,7 +79,37 @@ const LessonForm: React.FC<LessonFormProps> = ({ onSubmit, isLoading }) => {
     '11 klasė (III gimnazijos)', '12 klasė (IV gimnazijos)'
   ];
 
+  const durationOptions = [
+    '45 min.',
+    '90 min. (dviguba pamoka)',
+    'Projektinis modulis (2–3 pamokos)'
+  ];
+
+  const lessonTypeOptions = [
+    'Standartinė (teorija + praktika)',
+    'Projektinis darbas',
+    'Integruota pamoka (STEAM / kiti dalykai)',
+    'Be kompiuterio (CS Unplugged)'
+  ];
+
+  const modernTrendTopics = [
+    'Generatyvinis DI ir užklausų inžinerija',
+    'DI etika ir giluminės klastotės (Deepfakes)',
+    'DI asistentai programavime ir kodo tikrinimas',
+    'Duomenų mokslas ir atvirų duomenų vizualizacija',
+    'Daiktų internetas (IoT) ir išmanieji jutikliai',
+    'Žaliasis skaitmeniškumas ir technologijų tvarumas'
+  ];
+
   const itTopics = [
+    'Generatyvinis DI ir užklausų inžinerija (Prompt Engineering)',
+    'DI etika, šališkumas ir giluminės klastotės (Deepfakes)',
+    'DI asistentai programavime ir kodo tikrinimas (Vibe coding)',
+    'Duomenų mokslas ir atvirų duomenų vizualizacija',
+    'Kibernetinė higiena ir sukčiavimo (Phishing) atpažinimas',
+    'Daiktų internetas (IoT) ir išmanieji jutikliai',
+    'Žaliasis skaitmeniškumas ir technologijų tvarumas',
+    'UX/UI dizainas ir skaitmeninis prieinamumas',
     'Algoritmai ir programavimas',
     'Python pagrindai',
     'Ciklai (for, while)',
@@ -87,7 +121,7 @@ const LessonForm: React.FC<LessonFormProps> = ({ onSubmit, isLoading }) => {
     'Duomenų sauga ir privatumas',
     'Kibernetinis saugumas',
     'Kompiuterių tinklai ir internetas',
-    'Debesų komandija',
+    'Debesų kompiuterija',
     'Dirbtinis intelektas ir mašininis mokymasis',
     'Duomenų bazės ir SQL',
     'HTML ir CSS pagrindai',
@@ -132,6 +166,39 @@ const LessonForm: React.FC<LessonFormProps> = ({ onSubmit, isLoading }) => {
           </select>
         </div>
 
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="duration" className="block text-sm font-medium text-gray-700 mb-1">
+              Trukmė
+            </label>
+            <select
+              id="duration"
+              value={duration}
+              onChange={(e) => setDuration(e.target.value)}
+              className="w-full rounded-lg border-gray-300 border p-2.5 focus:border-primary focus:ring-primary text-sm shadow-sm"
+            >
+              {durationOptions.map((opt) => (
+                <option key={opt} value={opt}>{opt}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="lessonType" className="block text-sm font-medium text-gray-700 mb-1">
+              Pamokos formatas
+            </label>
+            <select
+              id="lessonType"
+              value={lessonType}
+              onChange={(e) => setLessonType(e.target.value)}
+              className="w-full rounded-lg border-gray-300 border p-2.5 focus:border-primary focus:ring-primary text-sm shadow-sm"
+            >
+              {lessonTypeOptions.map((opt) => (
+                <option key={opt} value={opt}>{opt}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
         <div>
           <label htmlFor="topic" className="block text-sm font-medium text-gray-700 mb-1">
             Pamokos tema
@@ -140,7 +207,7 @@ const LessonForm: React.FC<LessonFormProps> = ({ onSubmit, isLoading }) => {
             type="text"
             id="topic"
             list="it-topics-list"
-            placeholder="Pvz.: Python ciklai, Duomenų sauga, Logikos pradmenys..."
+            placeholder="Pvz.: Python ciklai, Generatyvinis DI, Duomenų sauga..."
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             className="w-full rounded-lg border-gray-300 border p-2.5 focus:border-primary focus:ring-primary sm:text-sm shadow-sm"
@@ -151,6 +218,27 @@ const LessonForm: React.FC<LessonFormProps> = ({ onSubmit, isLoading }) => {
               <option key={i} value={t} />
             ))}
           </datalist>
+          <div className="mt-2">
+            <span className="block text-[11px] font-medium text-gray-500 mb-1.5">
+              Šiuolaikinės tendencijos (greitas pasirinkimas):
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {modernTrendTopics.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTopic(t)}
+                  className={`text-[11px] px-2 py-1 rounded-md border text-left transition-colors ${
+                    topic === t
+                      ? 'bg-blue-50 border-blue-500 text-blue-800 font-medium'
+                      : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                  }`}
+                >
+                  + {t}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         {/* User Content Section */}
