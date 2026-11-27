@@ -14,6 +14,7 @@ interface LessonResultProps {
 const LessonResult: React.FC<LessonResultProps> = ({ plan, onSave, isSaved }) => {
   const contentRef = useRef<HTMLDivElement>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const [showAnswerKey, setShowAnswerKey] = useState(false);
   
   const handleExportTxt = () => {
@@ -105,187 +106,150 @@ ${plan.answerKey.controlAnswers.map((a, idx) => `  ${idx + 1}. ${a}`).join('\n')
   const handleDownloadPDF = async () => {
     if (!contentRef.current) return;
     setIsDownloading(true);
+    setPdfError(null);
 
     try {
-      // Add a temporary class for PDF styling
-      contentRef.current.classList.add('pdf-export-mode');
+      const targetEl = contentRef.current;
+      targetEl.classList.add('pdf-export-mode');
 
-      // Capture the entire content as a single canvas
-      const canvas = await html2canvas(contentRef.current, {
-        scale: 2,
-        useCORS: true,
+      // Yield a frame so the loading spinner and pdf-export-mode styles apply before capture
+      await new Promise((resolve) => setTimeout(resolve, 40));
+
+      const elementHeight = targetEl.scrollHeight || targetEl.offsetHeight || 2000;
+      // Keep total canvas height safely under browser max canvas limits (~16,384px)
+      const safeScale = elementHeight > 7000 ? 1.25 : 1.5;
+
+      const canvas = await html2canvas(targetEl, {
+        scale: safeScale,
+        useCORS: false,
+        allowTaint: false,
+        imageTimeout: 2000,
         logging: false,
         backgroundColor: '#ffffff',
-        windowWidth: contentRef.current.offsetWidth
+        windowWidth: targetEl.offsetWidth || 800,
+        removeContainer: true,
       });
+
+      if (!canvas || canvas.width === 0 || canvas.height === 0) {
+        throw new Error("Nepavyko paruošti puslapio vaizdo.");
+      }
 
       const pdf = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
-        format: 'a4'
+        format: 'a4',
       });
 
       const pageWidth = 210;
       const pageHeight = 297;
-      const margin = 15;
+      const margin = 14;
       const contentWidth = pageWidth - 2 * margin;
       const footerHeight = 10;
       const contentHeightPerPage = pageHeight - 2 * margin - footerHeight;
-
       const imgWidth = contentWidth;
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
 
+      // Precompute element boundaries relative to the captured container
+      const containerRect = targetEl.getBoundingClientRect();
+      const domScale = targetEl.offsetWidth > 0 ? canvas.width / targetEl.offsetWidth : safeScale;
+      const atomicNodes = Array.from(
+        targetEl.querySelectorAll('img, pre, tr, h1, h2, h3, h4, h5, h6, li, p, .break-inside-avoid')
+      ) as Element[];
+
+      const elementBounds = atomicNodes
+        .map((el) => {
+          const rect = el.getBoundingClientRect();
+          return {
+            top: Math.round((rect.top - containerRect.top) * domScale),
+            bottom: Math.round((rect.bottom - containerRect.top) * domScale),
+          };
+        })
+        .filter((b) => b.bottom > b.top);
+
+      const availablePx = Math.floor((contentHeightPerPage * canvas.width) / imgWidth);
       let remainingHeightPx = canvas.height;
       let srcY = 0;
       let pageNum = 1;
+      const maxPages = 60;
 
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error("Could not get canvas context");
-
-      while (remainingHeightPx > 0) {
+      while (remainingHeightPx > 0 && pageNum <= maxPages) {
         if (pageNum > 1) {
           pdf.addPage();
         }
 
-        // Header on each page
+        // Page header & footer
         pdf.setFontSize(8);
-        pdf.setTextColor(150);
-        pdf.text(`Informatikos pamokos medžiaga: ${plan.topic}`, margin, 10);
-        
-        // Page number
+        pdf.setTextColor(130);
+        const safeHeaderTopic = plan.topic.length > 75 ? `${plan.topic.slice(0, 72)}...` : plan.topic;
+        pdf.text(`Informatikos pamokos medžiaga: ${safeHeaderTopic}`, margin, 9);
         pdf.text(`Puslapis ${pageNum}`, pageWidth / 2, pageHeight - 5, { align: 'center' });
 
-        const availablePx = (contentHeightPerPage * canvas.width) / imgWidth;
         let sliceHeightPx = Math.min(remainingHeightPx, availablePx);
 
-        // SMART SPLIT: Combine DOM analysis and pixel transitions
         if (remainingHeightPx > sliceHeightPx) {
-          let cutY = srcY + sliceHeightPx;
+          const defaultCutY = srcY + sliceHeightPx;
+          let bestCutY = defaultCutY;
 
-          // 1. DOM-based dynamic height calculations
-          // Prevent cutting through critical elements like images, code blocks, or table rows
-          if (contentRef.current) {
-            const containerRect = contentRef.current.getBoundingClientRect();
-            const scale = canvas.width / contentRef.current.offsetWidth;
-            // Removed general text blocks from atomic avoidance to allow pixel scanning to split them
-            const criticalElements = contentRef.current.querySelectorAll('img, pre, tr, h1, h2, h3, h4, h5, h6, .break-inside-avoid');
-            
-            let highestNeededTop = cutY;
-
-            Array.from(criticalElements).forEach((el: Element) => {
-              const rect = el.getBoundingClientRect();
-              const elTop = (rect.top - containerRect.top) * scale;
-              const elBottom = (rect.bottom - containerRect.top) * scale;
-              
-              // If the proposed cut line falls within this element
-              if (cutY > elTop && cutY < elBottom) {
-                // If moving the cut up to the element's top doesn't leave the page too empty (at least 15% used)
-                if (elTop > srcY + (sliceHeightPx * 0.15) && elTop < highestNeededTop) {
-                  highestNeededTop = elTop;
-                }
-              }
-            });
-
-            cutY = highestNeededTop;
-          }
-
-          // 2. Pixel Transition Scanner
-          // Find a clean gap between lines of text by scanning pixel rows
-          // Only scan if we haven't already heavily adjusted the cut line via DOM
-          if (cutY === srcY + sliceHeightPx || cutY > srcY + sliceHeightPx * 0.8) {
-            const searchLimit = Math.floor((cutY - srcY) * 0.35); // scan up to 35% backwards
-            let bestY = cutY;
-            
-            if (searchLimit > 0 && cutY - searchLimit > srcY) {
-              const startScanY = Math.floor(cutY - searchLimit);
-              const scanAreaHeight = searchLimit + 1;
-              
-              try {
-                const imageData = ctx.getImageData(0, startScanY, canvas.width, scanAreaHeight);
-                const data = imageData.data;
-                let minTransitions = Infinity;
-                let cleanRows = 0;
-                
-                // Scan from bottom to top to find the lowest possible clean break
-                for (let y = searchLimit; y >= 0; y--) {
-                  const checkY = startScanY + y;
-                  if (checkY <= srcY) break;
-                  
-                  let transitions = 0;
-                  const rowStartIdx = y * canvas.width * 4;
-                  
-                  // Sample every 4th pixel for performance, check horizontal color variations
-                  for (let x = 4; x < canvas.width; x += 4) {
-                    const idx = rowStartIdx + (x * 4);
-                    const prevIdx = rowStartIdx + ((x - 4) * 4);
-                    const rDiff = Math.abs(data[idx] - data[prevIdx]);
-                    const gDiff = Math.abs(data[idx+1] - data[prevIdx+1]);
-                    const bDiff = Math.abs(data[idx+2] - data[prevIdx+2]);
-                    
-                    if (rDiff > 10 || gDiff > 10 || bDiff > 10) {
-                      transitions++;
-                    }
-                  }
-
-                  if (transitions < minTransitions) {
-                    minTransitions = transitions;
-                    bestY = checkY;
-                  }
-
-                  // If perfectly clean row is found with few transitions (e.g. side borders only)
-                  if (transitions <= 4) {
-                    cleanRows++;
-                    // Look for a band of whitespace, not just a single lucky row
-                    if (cleanRows >= 3) {
-                      bestY = checkY + 1;
-                      break; 
-                    }
-                  } else {
-                    cleanRows = 0;
-                  }
-                }
-              } catch (e) {
-                  console.warn("Pixel scanning failed:", e);
+          for (const bound of elementBounds) {
+            // If proposed cut slices right through an element, snap cut before it (if enough page content remains)
+            if (defaultCutY > bound.top && defaultCutY < bound.bottom) {
+              if (bound.top > srcY + availablePx * 0.25 && bound.top < bestCutY) {
+                bestCutY = bound.top;
               }
             }
-            cutY = bestY;
           }
 
-          sliceHeightPx = cutY - srcY;
+          sliceHeightPx = Math.round(bestCutY - srcY);
+          // Strict forward progress guarantee so loop can never stall
+          if (sliceHeightPx < Math.floor(availablePx * 0.2)) {
+            sliceHeightPx = availablePx;
+          }
         }
+
+        sliceHeightPx = Math.max(1, Math.min(sliceHeightPx, remainingHeightPx));
 
         const tempCanvas = document.createElement('canvas');
         tempCanvas.width = canvas.width;
         tempCanvas.height = sliceHeightPx;
-        
+
         const tempCtx = tempCanvas.getContext('2d');
-        if (tempCtx) {
-          tempCtx.fillStyle = '#ffffff';
-          tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
-          tempCtx.drawImage(
-            canvas, 
-            0, srcY, canvas.width, sliceHeightPx, 
-            0, 0, tempCanvas.width, sliceHeightPx
-          );
-          
-          const sliceImgData = tempCanvas.toDataURL('image/png', 0.95);
-          const sliceHeightPdf = (sliceHeightPx * imgWidth) / canvas.width;
-          
-          pdf.addImage(sliceImgData, 'PNG', margin, margin, imgWidth, sliceHeightPdf);
-          
-          srcY += sliceHeightPx;
-          remainingHeightPx -= sliceHeightPx;
-          pageNum++;
-        } else {
+        if (!tempCtx) {
           break;
         }
+
+        tempCtx.fillStyle = '#ffffff';
+        tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+        tempCtx.drawImage(
+          canvas,
+          0,
+          srcY,
+          canvas.width,
+          sliceHeightPx,
+          0,
+          0,
+          tempCanvas.width,
+          sliceHeightPx
+        );
+
+        const sliceImgData = tempCanvas.toDataURL('image/jpeg', 0.92);
+        const sliceHeightPdf = (sliceHeightPx * imgWidth) / canvas.width;
+
+        pdf.addImage(sliceImgData, 'JPEG', margin, margin, imgWidth, sliceHeightPdf);
+
+        srcY += sliceHeightPx;
+        remainingHeightPx -= sliceHeightPx;
+        pageNum++;
+
+        // Yield briefly between pages so the browser stays responsive
+        await new Promise((resolve) => setTimeout(resolve, 5));
       }
 
-      pdf.save(`Pamoka_${plan.topic.replace(/\s+/g, '_')}.pdf`);
-
-    } catch (error) {
+      const safeFilename = (plan.topic || 'Planas')
+        .replace(/[^\p{L}\p{N}_-]+/gu, '_')
+        .replace(/^_+|_+$/g, '') || 'Pamokos_planas';
+      pdf.save(`Pamoka_${safeFilename}.pdf`);
+    } catch (error: any) {
       console.error("PDF generation failed:", error);
-      alert("Nepavyko sugeneruoti PDF. Bandykite spausdinti (Ctrl+P).");
+      setPdfError("Nepavyko sugeneruoti PDF failo. Galite paspausti „Spausdinti“ ir pasirinkti „Išsaugoti kaip PDF“.");
     } finally {
       if (contentRef.current) {
         contentRef.current.classList.remove('pdf-export-mode');
@@ -375,6 +339,12 @@ ${plan.answerKey.controlAnswers.map((a, idx) => `  ${idx + 1}. ${a}`).join('\n')
           </button>
         </div>
       </div>
+
+      {pdfError && (
+        <div className="bg-red-50 border-b border-red-200 px-6 py-3 text-sm text-red-700 print:hidden">
+          {pdfError}
+        </div>
+      )}
 
       {/* Print-only Header */}
       <div className="hidden print:block px-6 py-4 border-b border-gray-200">
@@ -549,7 +519,7 @@ ${plan.answerKey.controlAnswers.map((a, idx) => `  ${idx + 1}. ${a}`).join('\n')
                     </div>
 
                     {plan.modernApplications && plan.modernApplications.length > 0 && (
-                        <div className="bg-white/70 p-4 rounded-lg border border-teal-200/70 print:bg-white print:border-gray-200">
+                        <div className="bg-white p-4 rounded-lg border border-teal-200 print:bg-white print:border-gray-200">
                             <h4 className="text-sm font-bold text-teal-900 flex items-center mb-2">
                                 <Globe className="h-4 w-4 mr-1.5 text-teal-700 print:hidden" />
                                 Šiuolaikiniai pritaikymai pasaulyje ir Lietuvoje
@@ -570,7 +540,7 @@ ${plan.answerKey.controlAnswers.map((a, idx) => `  ${idx + 1}. ${a}`).join('\n')
                             </h4>
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 print:grid-cols-1">
                                 {plan.futureProfessions.map((prof, idx) => (
-                                    <div key={idx} className="bg-white p-3.5 rounded-lg border border-teal-200 shadow-xs print:border-gray-300">
+                                    <div key={idx} className="bg-white p-3.5 rounded-lg border border-teal-200 shadow-sm print:border-gray-300">
                                         <h5 className="font-bold text-teal-900 text-sm mb-1">{prof.title}</h5>
                                         <p className="text-xs text-gray-700 leading-relaxed mb-2">{prof.roleDescription}</p>
                                         <p className="text-[11px] text-teal-800 bg-teal-50 px-2 py-1 rounded border border-teal-100 print:bg-white print:border-gray-200">
@@ -592,7 +562,7 @@ ${plan.answerKey.controlAnswers.map((a, idx) => `  ${idx + 1}. ${a}`).join('\n')
                         </h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 print:grid-cols-1">
                             {plan.globalPracticeAlignment.map((item, idx) => (
-                                <div key={idx} className="bg-white p-3.5 rounded-lg border border-slate-200 shadow-xs print:border-gray-300">
+                                <div key={idx} className="bg-white p-3.5 rounded-lg border border-slate-200 shadow-sm print:border-gray-300">
                                     <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wide mb-1">
                                         {item.framework}
                                     </h4>
@@ -623,7 +593,7 @@ ${plan.answerKey.controlAnswers.map((a, idx) => `  ${idx + 1}. ${a}`).join('\n')
                         <div>
                             <h4 className="text-sm font-bold text-amber-900 mb-2">Įtvirtinimo užduočių atsakymai</h4>
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 print:grid-cols-1">
-                                <div className="bg-white p-3.5 rounded-lg border border-amber-200/80">
+                                <div className="bg-white p-3.5 rounded-lg border border-amber-200">
                                     <h5 className="font-semibold text-amber-900 text-xs uppercase mb-1.5">I. Pradedantysis</h5>
                                     <ul className="list-disc list-outside pl-4 space-y-1.5">
                                         {plan.answerKey.consolidationAnswers.level1.map((ans, i) => (
@@ -631,7 +601,7 @@ ${plan.answerKey.controlAnswers.map((a, idx) => `  ${idx + 1}. ${a}`).join('\n')
                                         ))}
                                     </ul>
                                 </div>
-                                <div className="bg-white p-3.5 rounded-lg border border-amber-200/80">
+                                <div className="bg-white p-3.5 rounded-lg border border-amber-200">
                                     <h5 className="font-semibold text-amber-900 text-xs uppercase mb-1.5">II. Vidutinis</h5>
                                     <ul className="list-disc list-outside pl-4 space-y-1.5">
                                         {plan.answerKey.consolidationAnswers.level2.map((ans, i) => (
@@ -639,7 +609,7 @@ ${plan.answerKey.controlAnswers.map((a, idx) => `  ${idx + 1}. ${a}`).join('\n')
                                         ))}
                                     </ul>
                                 </div>
-                                <div className="bg-white p-3.5 rounded-lg border border-amber-200/80">
+                                <div className="bg-white p-3.5 rounded-lg border border-amber-200">
                                     <h5 className="font-semibold text-amber-900 text-xs uppercase mb-1.5">III. Pažengęs</h5>
                                     <ul className="list-disc list-outside pl-4 space-y-1.5">
                                         {plan.answerKey.consolidationAnswers.level3.map((ans, i) => (
@@ -653,7 +623,7 @@ ${plan.answerKey.controlAnswers.map((a, idx) => `  ${idx + 1}. ${a}`).join('\n')
                         <div>
                             <h4 className="text-sm font-bold text-amber-900 mb-2">Praktinių užduočių sprendimai ir gairės</h4>
                             <div className="space-y-2.5">
-                                <div className="bg-white p-3.5 rounded-lg border border-amber-200/80">
+                                <div className="bg-white p-3.5 rounded-lg border border-amber-200">
                                     <span className="inline-block text-xs font-bold text-amber-900 uppercase mb-1">1 Lygis: Pradedantysis</span>
                                     <ul className="list-decimal list-outside pl-4 space-y-1.5">
                                         {plan.answerKey.practicalSolutions.level1.map((sol, i) => (
@@ -661,7 +631,7 @@ ${plan.answerKey.controlAnswers.map((a, idx) => `  ${idx + 1}. ${a}`).join('\n')
                                         ))}
                                     </ul>
                                 </div>
-                                <div className="bg-white p-3.5 rounded-lg border border-amber-200/80">
+                                <div className="bg-white p-3.5 rounded-lg border border-amber-200">
                                     <span className="inline-block text-xs font-bold text-amber-900 uppercase mb-1">2 Lygis: Vidutinis</span>
                                     <ul className="list-decimal list-outside pl-4 space-y-1.5">
                                         {plan.answerKey.practicalSolutions.level2.map((sol, i) => (
@@ -669,7 +639,7 @@ ${plan.answerKey.controlAnswers.map((a, idx) => `  ${idx + 1}. ${a}`).join('\n')
                                         ))}
                                     </ul>
                                 </div>
-                                <div className="bg-white p-3.5 rounded-lg border border-amber-200/80">
+                                <div className="bg-white p-3.5 rounded-lg border border-amber-200">
                                     <span className="inline-block text-xs font-bold text-amber-900 uppercase mb-1">3 Lygis: Pažengęs</span>
                                     <ul className="list-decimal list-outside pl-4 space-y-1.5">
                                         {plan.answerKey.practicalSolutions.level3.map((sol, i) => (
@@ -680,7 +650,7 @@ ${plan.answerKey.controlAnswers.map((a, idx) => `  ${idx + 1}. ${a}`).join('\n')
                             </div>
                         </div>
 
-                        <div className="bg-white p-3.5 rounded-lg border border-amber-200/80">
+                        <div className="bg-white p-3.5 rounded-lg border border-amber-200">
                             <h4 className="text-sm font-bold text-amber-900 mb-1.5">Kontrolinių klausimų („Exit tickets“) etaloniniai atsakymai</h4>
                             <ol className="list-decimal list-outside pl-4 space-y-1.5">
                                 {plan.answerKey.controlAnswers.map((ans, i) => (

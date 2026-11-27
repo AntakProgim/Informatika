@@ -1,12 +1,7 @@
 import React from 'react';
-import { BookOpen, GraduationCap, Key } from 'lucide-react';
+import { BookOpen, GraduationCap } from 'lucide-react';
 
-interface HeaderProps {
-  onOpenApiKeyModal?: () => void;
-  hasApiKey?: boolean;
-}
-
-const Header: React.FC<HeaderProps> = ({ onOpenApiKeyModal, hasApiKey }) => {
+const Header: React.FC = () => {
   return (
     <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -29,22 +24,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenApiKeyModal, hasApiKey }) => {
               </a>
             </div>
           </div>
-          <div className="flex items-center space-x-3">
-             {onOpenApiKeyModal && (
-               <button
-                 type="button"
-                 onClick={onOpenApiKeyModal}
-                 className={`text-xs font-medium px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition-colors ${
-                   hasApiKey
-                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                     : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
-                 }`}
-                 title="Gemini API rakto nustatymai"
-               >
-                 <Key className="w-3.5 h-3.5" />
-                 <span>{hasApiKey ? 'DI Raktas (aktyvus)' : 'Nustatyti DI raktą'}</span>
-               </button>
-             )}
+          <div className="flex items-center space-x-4">
              <a 
                 href="https://emokykla.lt/bendrosios-programos/visos-bendrosios-programos" 
                 target="_blank" 
