@@ -293,6 +293,15 @@ export async function executeLessonPlanGeneration(
         lastError = err;
         console.warn(`Modelis ${model} (bandymas ${attempt}) nepavyko:`, err?.message || err);
 
+        const errStr = (err?.message || String(err)).toLowerCase();
+        if (
+          errStr.includes("api_key_invalid") ||
+          errStr.includes("api key not valid") ||
+          errStr.includes("permission_denied")
+        ) {
+          throw new Error(formatGeminiError(err));
+        }
+
         if (attempt === 1 && isTransientError(err)) {
           // Trumpa pauzė prieš pakartojimą tam pačiam modeliui
           await sleep(1500);

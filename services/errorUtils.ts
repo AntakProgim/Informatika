@@ -14,6 +14,10 @@ export function formatGeminiError(err: any): string {
 
   const lower = rawMsg.toLowerCase();
 
+  if (lower.includes("nerastas")) {
+    return rawMsg;
+  }
+
   if (
     lower.includes("503") ||
     lower.includes("unavailable") ||
@@ -29,15 +33,16 @@ export function formatGeminiError(err: any): string {
     lower.includes("quota") ||
     lower.includes("rate limit")
   ) {
-    return "Laikinai viršyta nemokamos Gemini API kvotos užklausų riba (Rate Limit / 429). Palaukite 1–2 minutes ir bandykite vėl.";
+    return "Laikinai viršyta Gemini API kvotos užklausų riba (Rate Limit / 429). Palaukite 1–2 minutes ir bandykite vėl.";
   }
 
   if (
     lower.includes("api_key_invalid") ||
     lower.includes("api key not valid") ||
-    lower.includes("api raktas")
+    lower.includes("permission_denied") ||
+    lower.includes("403")
   ) {
-    return "Neteisingas arba neaktyvus Gemini API raktas serverio aplinkoje. Patikrinkite aplinkos kintamąjį GEMINI_API_KEY.";
+    return "Neteisingas arba neaktyvus Gemini API raktas serverio aplinkoje. Patikrinkite arba pasirinkite galiojantį GEMINI_API_KEY skiltyje Settings > Secrets (arba Netlify Environment variables).";
   }
 
   return rawMsg;

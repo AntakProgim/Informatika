@@ -36,7 +36,8 @@ export const handler = async (event: any, _context: any) => {
       };
     }
 
-    const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY || "";
+    const rawApiKey = process.env.GEMINI_API_KEY || process.env.API_KEY || "";
+    const apiKey = rawApiKey.trim().replace(/^["']|["']$/g, "");
     if (!apiKey) {
       return {
         statusCode: 500,

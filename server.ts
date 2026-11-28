@@ -21,9 +21,10 @@ async function startServer() {
         return res.status(400).json({ error: "Trūksta privalomų parametrų (topic, grade)." });
       }
 
-      const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY || "";
+      const rawApiKey = process.env.GEMINI_API_KEY || process.env.API_KEY || "";
+      const apiKey = rawApiKey.trim().replace(/^["']|["']$/g, "");
       if (!apiKey) {
-        return res.status(500).json({ error: "API raktas nerastas. Nustatykite GEMINI_API_KEY aplinkos kintamąjį." });
+        return res.status(500).json({ error: "API raktas nerastas. Nustatykite GEMINI_API_KEY aplinkos kintamąjį (Settings > Secrets arba Netlify Environment variables)." });
       }
 
       const plan = await executeLessonPlanGeneration(params, apiKey);
